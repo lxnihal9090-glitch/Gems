@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Gym App</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;700;900&display=swap" rel="stylesheet">
+    
+    <!-- ADD FIREBASE SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        /* All previous CSS remains the same */
+        :root {
+            --font-main: 'Poppins', sans-serif;
+            --bg-dark: #0c0b1f;
+            --bg-medium: #161625;
+            --bg-light: #1d222e;
+            --card-color: #2c2c3e;
+            --primary-text-color: #ffffff;
+            --secondary-text-color: rgba(255, 255, 255, 0.5);
+            --accent-red: #f23a53;
+            --accent-orange: #e85d04;
+            --primary-action: #007bff;
+            --healthy-green: #25d366;
+        }
+        body { background-color: var(--bg-dark); font-family: var(--font-main); color: var(--primary-text-color); margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; box-sizing: border-box; overflow: hidden; }
+        .app-shell { width: 100%; max-width: 450px; height: 100vh; max-height: 850px; position: relative; overflow: hidden; display: flex; flex-direction: column; background-color: var(--bg-dark); }
+        .page-container { flex-grow: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: 80px; display: flex; flex-direction: column; }
+        .page { display: none; padding: 20px; box-sizing: border-box; flex-direction: column; flex-grow: 1; width: 100%; }
+        .page.active { display: flex; }
+        #splash-screen .header-section { padding: 50px 30px 0 30px; position: relative; z-index: 3; text-align: center; }
+        #splash-screen h1 { font-size: 30px; font-weight: 900; color: var(--primary-text-color); margin-top: -30%; line-height: 1.3; text-shadow: 1px 1px 5px rgba(0, 0, 0, 0.3); }
+        #splash-screen .at-home-badge { position: relative; display: inline-block; padding: 12px 30px; color: var(--primary-text-color); font-weight: 700; font-size: 16px; z-index: 1; margin-top: 10px; margin-right:30%; }
+        #splash-screen .at-home-badge::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(45deg, #f23a53, #f85f3b); transform: skewX(-20deg); z-index: -1; border-radius: 8px; box-shadow: 0px 4px 20px rgba(242, 58, 83, 0.4); }
+        #splash-screen .image-container { position: absolute; bottom: -15%; left: 50%; transform: translateX(-50%); width: 120%; max-width: 600px; z-index: 1; }
+        #splash-screen .image-container img { width: 100%; display: block; }
+        #splash-screen::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 40%; background: linear-gradient(to top, #1d222e 20%, transparent); z-index: 2; }
+        #splash-screen .footer-credit { position: absolute; bottom: 30px; width: 100%; text-align: center; color: var(--secondary-text-color); font-size: 14px; font-weight: 400; z-index: 3; }
+        #focus-areas-screen h2 { font-size: 24px; font-weight: bold; margin-bottom: 25px; text-align: left; }
+        #focus-areas-screen .exercise-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+        #focus-areas-screen .exercise-item { background-color: var(--card-color); border-radius: 12px; padding: 10px; cursor: pointer; position: relative; overflow: hidden; transition: transform 0.2s; }
+        #focus-areas-screen .exercise-item:hover { transform: scale(1.03); }
+        #focus-areas-screen .exercise-item img { width: 100%; max-width: 130px; display: block; margin: 0 auto; }
+        #focus-areas-screen .exercise-item p { margin-top: 10px; margin-bottom: 5px; font-weight: bold; font-size: 16px; text-align: center; }
+        
+        /* --- INTEGRATED LEVEL SCREEN STYLES --- */
+        #levels-screen .main-container { display: flex; flex-direction: column; gap: 25px; }
+        #levels-screen .header-text { text-align: center; margin-bottom: 15px; }
+        #levels-screen .header-text .easy-start { font-size: 24px; font-weight: 700; margin: 0; text-transform: uppercase; letter-spacing: 0.5px; }
+        #levels-screen .level-card { position: relative; height: 160px; border-radius: 20px; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-start; cursor: pointer; transition: transform 0.3s ease, background-image 0.3s ease; }
+        #levels-screen .level-card:hover { background-image: linear-gradient(135deg, var(--accent-orange) 0%, #c0392b 100%); transform: scale(1.03); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+        #levels-screen .level-card .level-image { position: absolute; bottom: 0; z-index: 1; }
+        #levels-screen .level-info { position: relative; z-index: 2; }
+        #levels-screen .level-info h2 { font-size: 1.5rem; margin: 0 0 10px 0; font-weight: 700; text-transform: uppercase; }
+        #levels-screen .progress-bar { display: flex; height: 8px; }
+        #levels-screen .progress-segment { flex-basis: 50px; height: 100%; margin-right: 5px; background-color: rgba(255, 255, 255, 0.3); transform: skewX(-25deg); }
+        #levels-screen .progress-segment.filled { background-color: #ffffff; }
+        #levels-screen #beginner { background-color: #3a3a5a; }
+        #levels-screen #beginner .level-image { right: -10px; height: 190px; }
+        #levels-screen #intermediate { background-color: #2c2c54; }
+        #levels-screen #intermediate .level-image { left: -30px; bottom: 0; height: 205px; }
+        #levels-screen #intermediate .level-info { align-self: flex-end; text-align: right; }
+        #levels-screen #intermediate .progress-bar { justify-content: flex-end; }
+        #levels-screen #advanced { background-color: #3a3a5a; }
+        #levels-screen #advanced .level-image { right: 0px; height: 200px; }
+
+        @media (max-width: 480px) {
+            #levels-screen .level-card { height: 140px; padding: 15px; }
+            #levels-screen .level-info h2 { font-size: 1.3rem; }
+            #levels-screen #beginner .level-image { height: 165px; right: -20px; }
+            #levels-screen #intermediate .level-image { height: 180px; left: -35px; }
+            #levels-screen #advanced .level-image { height: 175px; right: -15px; }
+        }
+        /* --- END INTEGRATED LEVEL SCREEN STYLES --- */
+
+        .workout-list-page .header { display: flex; align-items: center; }
+        .workout-list-page .back-button { background: none; border: none; color: white; font-size: 16px; font-weight: 300; cursor: pointer; padding: 10px 10px 10px 0; }
+        .workout-list-page .workout-title { text-align: center; flex-grow: 1; font-size: 28px; margin: 0; font-weight: 700; text-transform: uppercase; padding-right: 30px; }
+        .workout-list-page .exercise-list { display: flex; flex-direction: column; gap: 15px; margin-top: 25px; }
+        .workout-list-page .list-exercise-item { display: flex; align-items: center; background-color: var(--card-color); padding: 10px; border-radius: 10px; cursor: pointer; transition: background-color 0.2s; }
+        .workout-list-page .list-exercise-item:hover { background-color: #4a4a6a; }
+        .workout-list-page .list-exercise-item img { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; margin-right: 15px; background-color: #fff; }
+        .workout-list-page .exercise-info h4 { margin: 0 0 5px 0; font-size: 16px; font-weight: 700; }
+        .workout-list-page .exercise-info p { margin: 0; font-size: 14px; color: #a0a0b5; }
+        #plan-screen .plan-header { font-size: 24px; font-weight: 700; margin-bottom: 20px; }
+        #plan-screen .week-container { margin-bottom: 25px; }
+        #plan-screen .week-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+        #plan-screen .week-header h3 { font-size: 18px; font-weight: 700; margin: 0; }
+        #plan-screen .day-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+        #plan-screen .day-card { background-color: var(--bg-light); border-radius: 8px; padding: 8px; text-align: center; cursor: pointer; border: 2px solid transparent; transition: border-color 0.3s, background-color 0.3s; }
+        #plan-screen .day-card.completed { background-color: var(--healthy-green) !important; color: white; border: 2px solid white; }
+        #plan-screen .day-card.completed .day-focus, #plan-screen .day-card.completed .day-label { color: white; }
+        #plan-screen .day-card .day-label { font-size: 18px; font-weight: 700; margin-bottom: 5px; }
+        #plan-screen .day-card .day-focus { font-size: 11px; color: var(--secondary-text-color); text-transform: uppercase; }
+        #tracker-screen .report-header { font-size: 18px; font-weight: 700; color: var(--secondary-text-color); margin: 0 0 20px 0; text-align: left; text-transform: uppercase; }
+        .report-card { background-color: var(--bg-light); border-radius: 15px; padding: 20px; margin-bottom: 25px; }
+        .report-card h3 { margin: 0 0 20px 0; font-size: 14px; font-weight: 700; color: var(--secondary-text-color); }
+        .weight-summary { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .weight-summary .value { font-size: 28px; font-weight: 700; }
+        .graph-container { position: relative; height: 150px; }
+        .graph-tooltip { position: absolute; top: 45px; left: 50%; transform: translateX(-50%); background: linear-gradient(to bottom, #f05a4f, #d52a2a); color: white; padding: 8px 15px; border-radius: 8px; font-size: 22px; font-weight: 700; }
+        #exercise-player-screen { background-color: var(--bg-medium); text-align: center; }
+        #exercise-player-screen .header { padding: 5px; display: flex; justify-content: flex-start; }
+        #exercise-player-screen .player-back-button { background: none; border: none; color: white; font-size: 16px; cursor: pointer; }
+        #exercise-player-screen #player-exercise-name { font-size: 26px; margin: 10px 0 20px 0; font-weight: 700; }
+        #exercise-player-screen #exercise-video { width: 100%; max-height: 40vh; border-radius: 15px; margin-bottom: 25px; background-color: #000; }
+        #exercise-player-screen #timer-display { font-size: 60px; font-weight: 700; margin-bottom: 25px; }
+        #exercise-player-screen #done-button { width: 100%; padding: 15px; font-size: 18px; font-weight: 700; color: white; background-color: var(--primary-action); border: none; border-radius: 10px; cursor: pointer; }
+        .bottom-nav { position: absolute; bottom: 0; left: 0; right: 0; height: 70px; background-color: var(--bg-medium); display: flex; justify-content: space-around; align-items: center; z-index: 1000; }
+        .nav-button { background: none; border: none; color: var(--secondary-text-color); cursor: pointer; font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-grow: 1; }
+        .nav-button.active { color: var(--accent-red); }
+        .nav-button .icon { font-size: 24px; }
+        
+        /* --- AUTHENTICATION MODAL STYLES --- */
+        #auth-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.7); display: none; justify-content: center; align-items: center; z-index: 9999; }
+        #auth-modal.visible { display: flex; }
+        .auth-container { background-color: var(--bg-light); padding: 30px; border-radius: 15px; width: 80%; max-width: 350px; text-align: center; }
+        .auth-container h2 { margin-top: 0; }
+        .auth-container .form-group { margin-bottom: 15px; text-align: left; }
+        .auth-container input { width: 100%; padding: 12px; background-color: var(--bg-dark); border: 1px solid var(--card-color); border-radius: 8px; color: white; font-family: var(--font-main); box-sizing: border-box; }
+        .auth-container button { width: 100%; padding: 12px; font-size: 16px; font-weight: 700; color: white; background-color: var(--primary-action); border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+        .auth-container .toggle-link { color: var(--accent-red); cursor: pointer; font-size: 14px; margin-top: 20px; display: inline-block; }
+        .auth-container .auth-error { color: var(--accent-red); margin-top: 15px; font-size: 14px; min-height: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="page-container">
+
+            <main id="splash-screen" class="page active">
+                <div class="header-section"><h1>Muscle Up<br><span style="color:yellow">Fat Down</span></h1><div class="at-home-badge">AT HOME!</div></div>
+                <div class="image-container"><img src="assets/exercise.jpg" alt="Fitness models"></div>
+                <div class="footer-credit">developed by javagoat</div>
+            </main>
+
+            <main id="focus-areas-screen" class="page">
+                <h2>Hit Your Focus Areas</h2>
+                <div class="exercise-grid">
+                    <div class="exercise-item" data-name="Full Body" data-video="video/jumping_jacks.mp4" data-duration="30"><img src="assets/full_body.png" alt="Full Body"><p>FULL BODY</p></div>
+                    <div class="exercise-item" data-name="Abs" data-video="video/side_abdomen.mp4" data-duration="30"><img src="assets/abs.png" alt="Abs"><p>ABS</p></div>
+                    <div class="exercise-item" data-name="Chest" data-video="video/pushup.mp4" data-duration="30"><img src="assets/chest.png" alt="Chest"><p>CHEST</p></div>
+                    <div class="exercise-item" data-name="Arms" data-video="video/biceps.mp4" data-duration="30"><img src="assets/arms.png" alt="Arms"><p>ARMS</p></div>
+                    <div class="exercise-item" data-name="Legs" data-video="video/squat.mp4" data-duration="30"><img src="assets/leg.png" alt="Leg"><p>LEG</p></div>
+                    <div class="exercise-item" data-name="Back" data-video="video/pullup.mp4" data-duration="30"><img src="assets/back.png" alt="Back"><p>BACK</p></div>
+                </div>
+            </main>
+            
+            <!-- ================================== -->
+            <!--   INTEGRATED LEVEL SELECTION SCREEN    -->
+            <!-- ================================== -->
+            <main id="levels-screen" class="page">
+                <div class="main-container">
+                    <div class="header-text"><h1 class="easy-start">Easy Start</h1></div>
+                    <div class="level-card" id="beginner" data-target="beginner-workout-page">
+                        <div class="level-info"><h2>Beginner</h2><div class="progress-bar"><div class="progress-segment filled"></div><div class="progress-segment"></div><div class="progress-segment"></div></div></div>
+                        <img src="assets/beginner.png" class="level-image" alt="Beginner fitness">
+                    </div>
+                    <div class="level-card" id="intermediate" data-target="intermediate-workout-page">
+                        <div class="level-info"><h2>Intermediate</h2><div class="progress-bar"><div class="progress-segment filled"></div><div class="progress-segment filled"></div><div class="progress-segment"></div></div></div>
+                        <img src="assets/intermediate.png" class="level-image" alt="Intermediate fitness">
+                    </div>
+                    <div class="level-card" id="advanced" data-target="advanced-workout-page">
+                         <div class="level-info"><h2>Advanced</h2><div class="progress-bar"><div class="progress-segment filled"></div><div class="progress-segment filled"></div><div class="progress-segment filled"></div></div></div>
+                        <img src="assets/advanced.png" class="level-image" alt="Advanced fitness">
+                    </div>
+                </div>
+            </main>
+
+            <!-- ================================== -->
+            <!--     RESTORED 28-DAY PLAN SCREEN      -->
+            <!-- ================================== -->
+            <main id="plan-screen" class="page">
+                <h2 class="plan-header">28-Day Fitness Plan</h2>
+                <!-- WEEK 1 -->
+                <div class="week-container">
+                    <div class="week-header"><h3>WEEK 1</h3></div>
+                    <div class="day-grid">
+                        <div class="day-card" data-day="1" data-name="Chest Press" data-reps="12" data-video="video/pushup.mp4"><div class="day-label">1</div><div class="day-focus">Chest</div></div>
+                        <div class="day-card" data-day="2" data-name="Crunches" data-reps="20" data-video="video/side_abdomen.mp4"><div class="day-label">2</div><div class="day-focus">Abs</div></div>
+                        <div class="day-card" data-day="3" data-name="Bicep Curls" data-reps="15" data-video="video/biceps.mp4"><div class="day-label">3</div><div class="day-focus">Arm</div></div>
+                        <div class="day-card" data-day="4" data-name="Incline Pushups" data-reps="12" data-video="video/pushup.mp4"><div class="day-label">4</div><div class="day-focus">Chest</div></div>
+                        <div class="day-card" data-name="Rest"><div class="day-label">5</div><div class="day-focus">Rest</div></div>
+                        <div class="day-card" data-day="6" data-name="Leg Raises" data-reps="20" data-video="video/side_abdomen.mp4"><div class="day-label">6</div><div class="day-focus">Abs</div></div>
+                        <div class="day-card" data-day="7" data-name="Tricep Dips" data-reps="15" data-video="video/tricep.mp4"><div class="day-label">7</div><div class="day-focus">Arm</div></div>
+                    </div>
+                </div>
+                <!-- WEEK 2 -->
+                <div class="week-container">
+                    <div class="week-header"><h3>WEEK 2</h3></div>
+                    <div class="day-grid">
+                        <div class="day-card" data-day="8" data-name="Squats" data-reps="20" data-video="video/squat.mp4"><div class="day-label">8</div><div class="day-focus">Legs</div></div>
+                        <div class="day-card" data-day="9" data-name="Pull-ups" data-reps="8" data-video="video/pullup.mp4"><div class="day-label">9</div><div class="day-focus">Back</div></div>
+                        <div class="day-card" data-day="10" data-name="Jumping Jacks" data-duration="45" data-video="video/jumping_jacks.mp4"><div class="day-label">10</div><div class="day-focus">Full Body</div></div>
+                        <div class="day-card" data-day="11" data-name="Plank" data-duration="45" data-video="video/side_abdomen.mp4"><div class="day-label">11</div><div class="day-focus">Abs</div></div>
+                        <div class="day-card" data-name="Rest"><div class="day-label">12</div><div class="day-focus">Rest</div></div>
+                        <div class="day-card" data-day="13" data-name="Pushups" data-reps="25" data-video="video/pushup.mp4"><div class="day-label">13</div><div class="day-focus">Chest</div></div>
+                        <div class="day-card" data-day="14" data-name="Bicep Curls" data-reps="18" data-video="video/biceps.mp4"><div class="day-label">14</div><div class="day-focus">Arm</div></div>
+                    </div>
+                </div>
+                <!-- WEEK 3 -->
+                 <div class="week-container">
+                    <div class="week-header"><h3>WEEK 3</h3></div>
+                     <div class="day-grid">
+                        <div class="day-card" data-day="15" data-name="Leg Press" data-reps="15" data-video="video/squat.mp4"><div class="day-label">15</div><div class="day-focus">Legs</div></div>
+                        <div class="day-card" data-day="16" data-name="Crunches" data-reps="30" data-video="video/side_abdomen.mp4"><div class="day-label">16</div><div class="day-focus">Abs</div></div>
+                        <div class="day-card" data-day="17" data-name="Wide Pushups" data-reps="20" data-video="video/pushup.mp4"><div class="day-label">17</div><div class="day-focus">Chest</div></div>
+                        <div class="day-card" data-day="18" data-name="Pull-ups" data-reps="10" data-video="video/pullup.mp4"><div class="day-label">18</div><div class="day-focus">Back</div></div>
+                        <div class="day-card" data-name="Rest"><div class="day-label">19</div><div class="day-focus">Rest</div></div>
+                        <div class="day-card" data-day="20" data-name="Tricep Dips" data-reps="20" data-video="video/tricep.mp4"><div class="day-label">20</div><div class="day-focus">Arm</div></div>
+                        <div class="day-card" data-day="21" data-name="Jumping Jacks" data-duration="60" data-video="video/jumping_jacks.mp4"><div class="day-label">21</div><div class="day-focus">Full Body</div></div>
+                    </div>
+                </div>
+                <!-- WEEK 4 -->
+                <div class="week-container">
+                    <div class="week-header"><h3>WEEK 4</h3></div>
+                     <div class="day-grid">
+                        <div class="day-card" data-day="22" data-name="Squat Jumps" data-reps="25" data-video="video/squat.mp4"><div class="day-label">22</div><div class="day-focus">Legs</div></div>
+                        <div class="day-card" data-day="23" data-name="Pushups" data-reps="30" data-video="video/pushup.mp4"><div class="day-label">23</div><div class="day-focus">Chest</div></div>
+                        <div class="day-card" data-day="24" data-name="Plank" data-duration="75" data-video="video/side_abdomen.mp4"><div class="day-label">24</div><div class="day-focus">Abs</div></div>
+                        <div class="day-card" data-day="25" data-name="Pull-ups" data-reps="12" data-video="video/pullup.mp4"><div class="day-label">25</div><div class="day-focus">Back</div></div>
+                        <div class="day-card" data-name="Rest"><div class="day-label">26</div><div class="day-focus">Rest</div></div>
+                        <div class="day-card" data-day="27" data-name="Bicep Curls" data-reps="20" data-video="video/biceps.mp4"><div class="day-label">27</div><div class="day-focus">Arm</div></div>
+                        <div class="day-card" data-day="28" data-name="Jumping Jacks" data-duration="75" data-video="video/jumping_jacks.mp4"><div class="day-label">28</div><div class="day-focus">Full Body</div></div>
+                    </div>
+                </div>
+            </main>
+
+            <main id="tracker-screen" class="page">
+                <h2 class="report-header">Report</h2>
+                <div class="report-card">
+                    <h3>WEIGHT (lb)</h3>
+                    <div class="weight-summary">
+                        <div><div class="label">Starting</div><div class="value" id="starting-weight">--- lb</div></div>
+                        <div><div class="label">Current</div><div class="value" id="current-weight">--- lb</div></div>
+                    </div>
+                    <div class="graph-container">
+                         <div class="graph-tooltip" id="weight-loss">--- lb</div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- ================================== -->
+            <!--   RESTORED WORKOUT LIST PAGES      -->
+            <!-- ================================== -->
+            <main id="beginner-workout-page" class="page workout-list-page">
+                <div class="header"><button class="back-button" data-target="levels-screen">← Back</button><h2 class="workout-title">Beginner</h2></div>
+                <div class="exercise-list">
+                    <div class="list-exercise-item" data-name="Jumping Jacks" data-duration="30" data-video="video/jumping_jacks.mp4"><img src="exercise/jumping_jacks.png" alt="Jumping Jacks"><div class="exercise-info"><h4>Jumping Jacks</h4><p>00:30</p></div></div>
+                    <div class="list-exercise-item" data-name="Pushups" data-reps="10" data-video="video/pushup.mp4"><img src="exercise/pushup.png" alt="Pushup"><div class="exercise-info"><h4>Pushups</h4><p>10 Reps</p></div></div>
+                </div>
+            </main>
+            <main id="intermediate-workout-page" class="page workout-list-page">
+                <div class="header"><button class="back-button" data-target="levels-screen">← Back</button><h2 class="workout-title">Intermediate</h2></div>
+                 <div class="exercise-list">
+                    <div class="list-exercise-item" data-name="Push-ups" data-reps="20" data-video="video/pushup.mp4"><img src="exercise/pushup.png" alt="Push-ups"><div class="exercise-info"><h4>Push-ups</h4><p>20 Reps</p></div></div>
+                </div>
+            </main>
+            <main id="advanced-workout-page" class="page workout-list-page">
+                <div class="header"><button class="back-button" data-target="levels-screen">← Back</button><h2 class="workout-title">Advanced</h2></div>
+                 <div class="exercise-list">
+                    <div class="list-exercise-item" data-name="Pull-ups" data-reps="15" data-video="video/pullup.mp4"><img src="exercise/pullup.png" alt="Pull-ups"><div class="exercise-info"><h4>Pull-ups</h4><p>15 Reps</p></div></div>
+                </div>
+            </main>
+
+            <main id="exercise-player-screen" class="page">
+                <div class="header"><button class="player-back-button">← Back</button></div>
+                <h2 id="player-exercise-name">Exercise</h2>
+                <video id="exercise-video" loop muted playsinline src=""></video>
+                <div id="timer-display">00:00</div>
+                <button id="done-button">DONE</button>
+            </main>
+        </div>
+
+        <nav class="bottom-nav">
+            <button class="nav-button active" data-target="focus-areas-screen"><span class="icon">🏠</span>Home</button>
+            <button class="nav-button" data-target="plan-screen"><span class="icon">📅</span>Plan</button>
+            <button class="nav-button" data-target="tracker-screen"><span class="icon">📊</span>Tracker</button>
+            <button class="nav-button" data-target="levels-screen"><span class="icon">🚀</span>Levels</button>
+            <button class="nav-button" id="logout-button" style="display: none;"><span class="icon">🚪</span>Logout</button>
+        </nav>
+    </div>
+
+    <!-- AUTHENTICATION MODAL -->
+    <div id="auth-modal">
+        <div class="auth-container">
+            <h2 id="auth-title">Login</h2>
+            <form id="auth-form">
+                <div class="form-group"><input type="email" id="auth-email" placeholder="Email" required></div>
+                <div class="form-group"><input type="password" id="auth-password" placeholder="Password" required></div>
+                <div class="auth-error" id="auth-error-message"></div>
+                <button type="submit" id="auth-submit-button">Login</button>
+            </form>
+            <a id="auth-toggle-link" class="toggle-link">Need an account? Register</a>
+        </div>
+    </div>
+
+    <script>
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_AUTH_DOMAIN",
+  databaseURL: "YOUR_DATABASE_URL",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_STORAGE_BUCKET",
+  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const App = {
+                timerInterval: null,
+                previousPageId: 'splash-screen',
+                currentPageId: 'splash-screen',
+                currentExerciseData: null,
+                userId: null,
+
+                elements: {
+                    pages: document.querySelectorAll('.page'),
+                    navButtons: document.querySelectorAll('.nav-button'),
+                    levelCards: document.querySelectorAll('.level-card'),
+                    backButtons: document.querySelectorAll('.back-button, .player-back-button'),
+                    exerciseItems: document.querySelectorAll('.exercise-item, .list-exercise-item, .day-card'),
+                    player: {
+                        name: document.getElementById('player-exercise-name'),
+                        video: document.getElementById('exercise-video'),
+                        timer: document.getElementById('timer-display'),
+                        doneButton: document.getElementById('done-button')
+                    },
+                    auth: {
+                        modal: document.getElementById('auth-modal'),
+                        title: document.getElementById('auth-title'),
+                        form: document.getElementById('auth-form'),
+                        emailInput: document.getElementById('auth-email'),
+                        passwordInput: document.getElementById('auth-password'),
+                        submitButton: document.getElementById('auth-submit-button'),
+                        toggleLink: document.getElementById('auth-toggle-link'),
+                        errorMessage: document.getElementById('auth-error-message'),
+                    },
+                    logoutButton: document.getElementById('logout-button'),
+                    tracker: {
+                        startingWeight: document.getElementById('starting-weight'),
+                        currentWeight: document.getElementById('current-weight'),
+                        weightLoss: document.getElementById('weight-loss')
+                    }
+                },
+
+                init() {
+                    this.bindEvents();
+                    this.handleAuthStateChange();
+                    setTimeout(() => {
+                        if (this.currentPageId === 'splash-screen') {
+                            this.navigateTo('focus-areas-screen');
+                        }
+                    }, 2000);
+                },
+
+                bindEvents() {
+                    this.elements.navButtons.forEach(button => {
+                        button.addEventListener('click', () => this.navigateTo(button.dataset.target));
+                    });
+                    
+                    this.elements.levelCards.forEach(card => {
+                        card.addEventListener('click', () => this.navigateTo(card.dataset.target));
+                    });
+
+                    this.elements.backButtons.forEach(button => {
+                         button.addEventListener('click', (e) => {
+                             if(e.currentTarget.classList.contains('player-back-button')) {
+                                this.navigateTo(this.previousPageId);
+                             } else {
+                                this.navigateTo(button.dataset.target)
+                             }
+                         });
+                    });
+                    
+                    this.elements.exerciseItems.forEach(item => {
+                        item.addEventListener('click', () => {
+                            if (item.dataset.name === 'Rest' || !item.dataset.name) return;
+                            this.startExercise({ ...item.dataset });
+                        });
+                    });
+
+                    this.elements.player.doneButton.addEventListener('click', () => this.finishExercise());
+                    
+                    // Auth Events
+                    this.elements.auth.form.addEventListener('submit', (e) => this.handleAuthFormSubmit(e));
+                    this.elements.auth.toggleLink.addEventListener('click', () => this.toggleAuthMode());
+                    this.elements.logoutButton.addEventListener('click', () => auth.signOut());
+                },
+                
+                handleAuthStateChange() {
+                    auth.onAuthStateChanged(user => {
+                        if (user) {
+                            this.userId = user.uid;
+                            this.hideAuthModal();
+                            this.elements.logoutButton.style.display = 'flex';
+                            this.loadUserData();
+                            if (this.currentPageId === 'splash-screen' || !this.currentPageId) {
+                                this.navigateTo('focus-areas-screen');
+                            }
+                        } else {
+                            this.userId = null;
+                            this.elements.logoutButton.style.display = 'none';
+                            if (['tracker-screen', 'plan-screen'].includes(this.currentPageId)) {
+                                this.navigateTo('focus-areas-screen');
+                            }
+                            this.resetTrackerUI();
+                            this.resetPlanUI();
+                        }
+                    });
+                },
+
+                navigateTo(pageId) {
+                    if (!pageId) return;
+                    
+                    const protectedPages = ['tracker-screen', 'plan-screen'];
+                    if (protectedPages.includes(pageId) && !auth.currentUser) {
+                        this.showAuthModal();
+                        return;
+                    }
+
+                    if (pageId !== 'exercise-player-screen') {
+                       this.previousPageId = this.currentPageId;
+                    }
+                    this.currentPageId = pageId;
+
+                    this.elements.pages.forEach(p => p.classList.remove('active'));
+                    document.getElementById(pageId)?.classList.add('active');
+
+                    this.elements.navButtons.forEach(b => b.classList.remove('active'));
+                    const targetNav = pageId.includes('-workout-page') ? 'levels-screen' : pageId;
+                    document.querySelector(`.nav-button[data-target="${targetNav}"]`)?.classList.add('active');
+                },
+
+                startExercise(data) {
+                    if (!auth.currentUser) { this.showAuthModal(); return; }
+                    this.currentExerciseData = data;
+                    this.navigateTo('exercise-player-screen');
+                    this.elements.player.name.textContent = data.name;
+                    this.elements.player.video.src = data.video || ""; 
+                    this.elements.player.video.play().catch(e => console.log("Video requires user interaction to play."));
+                    let duration = data.duration ? parseInt(data.duration, 10) : Math.round(parseInt(data.reps, 10) * 2.5);
+                    this.startTimer(duration);
+                },
+                
+                async finishExercise() {
+                    clearInterval(this.timerInterval);
+                    this.elements.player.video.pause();
+                    if (this.currentExerciseData && this.currentExerciseData.day) {
+                        await this.recordDailyCheckIn();
+                    }
+                    this.currentExerciseData = null;
+                    this.navigateTo(this.previousPageId);
+                },
+                
+                async recordDailyCheckIn() {
+                    const day = this.currentExerciseData.day;
+                    const userRef = database.ref(`users/${this.userId}`);
+                    const dayCheckinRef = database.ref(`users/${this.userId}/checkIns/day${day}`);
+                    
+                    const snapshot = await dayCheckinRef.once('value');
+                    if (snapshot.exists()) { return; }
+
+                    await dayCheckinRef.set(true);
+
+                    const userSnapshot = await userRef.once('value');
+                    const userData = userSnapshot.val();
+                    const newWeight = (userData.currentWeight - 0.2).toFixed(1);
+                    await userRef.update({ currentWeight: parseFloat(newWeight) });
+                },
+
+                loadUserData() {
+                    if (!this.userId) return;
+                    database.ref(`users/${this.userId}`).on('value', (snapshot) => {
+                        const data = snapshot.val();
+                        if (data) {
+                            this.updateTrackerUI(data);
+                            this.updatePlanUI(data.checkIns || {});
+                        }
+                    });
+                },
+
+                updateTrackerUI(data) {
+                    this.elements.tracker.startingWeight.textContent = `${Number(data.startingWeight).toFixed(1)} lb`;
+                    this.elements.tracker.currentWeight.textContent = `${Number(data.currentWeight).toFixed(1)} lb`;
+                    const loss = (data.startingWeight - data.currentWeight).toFixed(1);
+                    this.elements.tracker.weightLoss.textContent = `-${loss} lb`;
+                },
+                
+                resetTrackerUI() {
+                     this.elements.tracker.startingWeight.textContent = `--- lb`;
+                     this.elements.tracker.currentWeight.textContent = `--- lb`;
+                     this.elements.tracker.weightLoss.textContent = `--- lb`;
+                },
+
+                updatePlanUI(checkIns) {
+                    document.querySelectorAll('.day-card[data-day]').forEach(card => {
+                        const day = card.dataset.day;
+                        if (checkIns[`day${day}`]) {
+                            card.classList.add('completed');
+                        } else {
+                            card.classList.remove('completed');
+                        }
+                    });
+                },
+                
+                resetPlanUI() {
+                    document.querySelectorAll('.day-card.completed').forEach(card => {
+                        card.classList.remove('completed');
+                    });
+                },
+
+                startTimer(duration) {
+                    clearInterval(this.timerInterval);
+                    let count = duration;
+                    this.elements.player.timer.textContent = this.formatTime(count);
+                    this.timerInterval = setInterval(() => {
+                        count--;
+                        if (count >= 0) {
+                            this.elements.player.timer.textContent = this.formatTime(count);
+                        } else {
+                            clearInterval(this.timerInterval);
+                            this.elements.player.timer.textContent = "Done!";
+                        }
+                    }, 1000);
+                },
+
+                formatTime(seconds) {
+                    return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
+                },
+                
+                showAuthModal(mode = 'login') {
+                    this.elements.auth.modal.classList.add('visible');
+                    this.setAuthMode(mode);
+                },
+                
+                hideAuthModal() {
+                    this.elements.auth.modal.classList.remove('visible');
+                    this.elements.auth.errorMessage.textContent = '';
+                    this.elements.auth.form.reset();
+                },
+                
+                setAuthMode(mode) {
+                    this.elements.auth.title.textContent = mode === 'login' ? 'Login' : 'Register';
+                    this.elements.auth.submitButton.textContent = mode === 'login' ? 'Login' : 'Register';
+                    this.elements.auth.toggleLink.textContent = mode === 'login' ? 'Need an account? Register' : 'Have an account? Login';
+                },
+                
+                toggleAuthMode() {
+                    this.setAuthMode(this.elements.auth.title.textContent === 'Login' ? 'register' : 'login');
+                },
+
+                handleAuthFormSubmit(e) {
+                    e.preventDefault();
+                    const email = this.elements.auth.emailInput.value;
+                    const password = this.elements.auth.passwordInput.value;
+                    const isLogin = this.elements.auth.title.textContent === 'Login';
+                    
+                    const handleAuthError = err => this.elements.auth.errorMessage.textContent = err.message;
+
+                    if (isLogin) {
+                        auth.signInWithEmailAndPassword(email, password).catch(handleAuthError);
+                    } else {
+                        auth.createUserWithEmailAndPassword(email, password)
+                            .then(userCredential => {
+                                const weight = prompt("Welcome! What is your current weight in pounds (e.g., 165.5)?");
+                                const initialWeight = parseFloat(weight);
+                                if (!isNaN(initialWeight) && initialWeight > 0) {
+                                    database.ref('users/' + userCredential.user.uid).set({
+                                        startingWeight: initialWeight,
+                                        currentWeight: initialWeight,
+                                        checkIns: {}
+                                    });
+                                } else {
+                                     database.ref('users/' + userCredential.user.uid).set({ startingWeight: 0, currentWeight: 0, checkIns: {} });
+                                }
+                            })
+                            .catch(handleAuthError);
+                    }
+                }
+            };
+
+            App.init();
+        });
+    </script>
+</body>
+</html>
